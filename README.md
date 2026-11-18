@@ -45,7 +45,7 @@ A pixel-art cyber desk pet that lives on an **M5StickS3** and reacts to your **C
 - 🔥 **Tool Combo & Live ECG Sparkline** — High-speed tool execution triggers `Nx COMBO!` badges and spikes the real-time activity heartbeat waveform in the bottom dock
 - 📐 **Adaptive Gravity Tilt Physics** — Auto-calibrates to any resting desk angle in ~1s; actively tilting the device slides the pet, bubble, and particles along gravity
 - 🍅 **Flip-to-Pomodoro (25m Focus Timer)** — Place the screen face-down for 1s and flip it back up to toggle a silent 25-minute Pomodoro badge (`P 25:00`)
-- 📊 **3-Page Cyber HUD** — `Pet Stage` → `Sessions & History` → `Compute Energy (Tokens & Agent Share)`
+- 📊 **4-Page Cyber HUD v4** — `Pet Stage (Oscilloscope & Cyber Pods)` → `Multi-Agent Sessions & Timeline` → `Interactive Boss Raid Arena & RPG` → `Compute Energy (Tokens & Agent Share)`
 - 💾 **Persistent State** — Level, EXP, mood, streak, tasks, and sessions survive reboots via NVS flash storage
 
 ---
@@ -119,10 +119,10 @@ Copy `tools/clawdpet_pi_extension.ts` to `~/.pi/agent/extensions/clawdpet.ts`. I
 
 ### Physical Controls & Gestures (100% Silent)
 
-- **BtnB click**: Cycle pages (`Pet Stage` → `Sessions & Boss Raid RPG Card` → `Tokens & Agent Share`)
-- **BtnA single-click**: Poke the pet & attack the current Bug Boss (`+6 mood`, `+3 EXP`, `-18 HP`, or catch a shooting star for `+40 EXP`!)
-- **BtnA double-click**: Spin the **Cyber Gacha (`🎰`)** (`SSR! 0-BUG +40XP`, `777 JACKPOT`, `3-min 2x ATK FEVER BUFF`, `1-SHOT PASS`)
-- **BtnA long-press**: Feed the pet (`+20 mood`, `+15 EXP`, eating animation + heart burst)
+- **BtnB click**: Cycle 4 pages (`Page 1: Pet Stage` → `Page 2: Sessions & History` → `Page 3: Boss Raid Arena & RPG` → `Page 4: Tokens & Agent Share`)
+- **BtnA single-click**: Poke the pet & slash the current Bug Boss (`[A] SLASH` on Page 3, or catch a shooting star on Page 1 for `+40 EXP`!)
+- **BtnA double-click**: Spin the **Cyber Gacha / Ultimate (`[2xA] GACHA`)** (`SSR! 0-BUG +40XP`, `777 JACKPOT`, `3-min 2x ATK FEVER BUFF`)
+- **BtnA long-press**: Feed / Heal (`[HOLD] HEAL`, `+20~25 mood`, `+15~20 EXP`)
 - **Active tilt left / right**: Pet, bubble, and particles slide along gravity (with adaptive resting baseline so angled desk stands never false-trigger)
 - **Flip face-down (1s) & back up**: Toggle 25-minute Focus Pomodoro countdown (`P 25:00` badge, `+50 EXP` on completion)
 - **Shake device**: Roll the **D20 Programmer Oracle (`🎲`)** (`D20=20 NAT CRIT!!`, `SHIP IT!`, `LGTM ~`, `ADD TESTS`, `DONT PUSH!`)
