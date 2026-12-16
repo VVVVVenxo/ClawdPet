@@ -1,7 +1,11 @@
 import sys, time
+from pathlib import Path
 import serial
 
-PORT = "COM4"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from clawdpet_port import require_port
+
+PORT = require_port()
 BAUD = 115200
 
 # Toggle DTR/RTS to try to trigger a reset, then read boot log

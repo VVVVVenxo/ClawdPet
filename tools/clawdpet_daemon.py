@@ -14,8 +14,8 @@
 #   - 手动/异常                     -> error
 #
 # 依赖: pyserial  (pip install pyserial)
-# 运行: python clawdpet_daemon.py           # 自动探测 303A: 设备
-#       python clawdpet_daemon.py --port COM4
+# 运行: python clawdpet_daemon.py           # 按 ~/.clawdpet_serial 自动探测
+#       python clawdpet_daemon.py --port COM3
 # ============================================================================
 
 import argparse
@@ -27,16 +27,15 @@ import threading
 import time
 
 import serial
-from serial.tools import list_ports
 
-# 同目录导入聚合逻辑
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# Hook 目录可能只放了 daemon 的符号链接。
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from clawdpet_port import BINDING, find_port  # noqa: E402
 from task_state_manager import TaskStateManager, IDLE, DONE, ALL_DONE, CHOOSING  # noqa: E402,F401
 
 HOST = "127.0.0.1"
 PORT = 8787                 # 本地 TCP 端口 (hook <-> daemon)
 BAUD = 115200
-ESP_VID = 0x303A           # Espressif USB VID (StickS3)
 
 DONE_PULSE_SEC = 2.5       # done 提示停留时间, 之后回到聚合状态
 IDLE_AFTER_SEC = 15.0      # all_done 庆祝后自动归档并回落 idle
@@ -59,15 +58,6 @@ def _clean_tok(val, max_len=12):
     if not val:
         return ""
     return str(val).replace("|", "-").replace(":", "-").strip()[:max_len]
-
-
-def find_port(explicit=None):
-    if explicit:
-        return explicit
-    for p in list_ports.comports():
-        if p.vid == ESP_VID:
-            return p.device
-    return None
 
 
 def _daemon_already_running():
@@ -101,7 +91,7 @@ class Daemon:
         self.last_hist = None                 # 上次发出的 #hist 行, 去重用
         self.state_timestamps = {}            # session_id -> time.time() 进入当前状态
         self.history = []                     # [{name, completed_at}] 最近完成记录
-        self.explicit_port = port             # 用户指定端口 (None=自动探测 303A:)
+        self.explicit_port = port             # 指定后仅允许此端口
         self.ser = None
         self.reconnecting = False             # 是否已有重连线程在跑
 
@@ -133,43 +123,46 @@ class Daemon:
         # 聚合逻辑: 串口写入作为 emit 注入; done/all_done 由定时器回落
         self.mgr = TaskStateManager(emit=self._on_state)
 
-        # 后台线程打开串口并等待 ESP32 boot ok 后自动全量 _resync,
+        # 后台线程确认 ClawdPet 握手后自动全量 _resync,
         # 让主线程立即 bind 8787 端口接收 hook 事件, 绝不阻塞或丢包。
         threading.Thread(target=self._serial_read_loop, daemon=True).start()
         self._start_reconnect()
 
     # --- 探测并打开串口; 成功返回 (ser, port), 失败返回 (None, None) ---
     def _open_serial(self):
-        tried = []
-        if self.explicit_port:
-            tried.append(self.explicit_port)
-        auto = find_port(None)                # 优先重新探测 303A: 真实端口号
-        if auto and auto not in tried:
-            tried.append(auto)
-        for port in tried:
-            try:
-                ser = serial.Serial(port, BAUD, timeout=0.25,
-                                    write_timeout=WRITE_TIMEOUT_SEC)
-                # 发送 ping 握手或等待 ESP32-S3 完成启动打印 "boot ok" / "pong"
-                time.sleep(0.2)
+        try:
+            port = find_port(self.explicit_port)
+            if not port:
+                return None, None
+            ser = serial.Serial(port, BAUD, timeout=0.25,
+                                write_timeout=WRITE_TIMEOUT_SEC)
+        except OSError as exc:
+            self.log(f"serial discovery or open failed: {exc}")
+            return None, None
+
+        ready = False
+        try:
+            time.sleep(0.2)
+            ser.write(b"ping\n")
+            deadline = time.monotonic() + 1.5
+            while time.monotonic() < deadline:
+                line = ser.readline(256).strip()
+                if not line:
+                    continue
+                self.log(f"ESP32| {line.decode('utf-8', errors='replace')}")
+                if line == b"pong" or line.startswith(b"[ClawdPet] boot ok"):
+                    time.sleep(0.1)
+                    ready = True
+                    return ser, port
+            self.log(f"ClawdPet handshake timed out on {port}")
+        except OSError as exc:
+            self.log(f"ClawdPet handshake failed on {port}: {exc}")
+        finally:
+            if not ready:
                 try:
-                    ser.write(b"ping\n")
-                    ser.flush()
-                except Exception:
+                    ser.close()
+                except OSError:
                     pass
-                t0 = time.time()
-                while time.time() - t0 < 1.5:
-                    line = ser.readline()
-                    if line:
-                        txt = line.decode("utf-8", errors="replace").strip()
-                        if txt:
-                            self.log(f"ESP32| {txt}")
-                        if b"boot ok" in line or b"pong" in line:
-                            break
-                time.sleep(0.1)
-                return ser, port
-            except (serial.SerialException, OSError):
-                continue
         return None, None
 
     def log(self, msg):
@@ -960,7 +953,7 @@ def main():
         except Exception:
             pass
     ap = argparse.ArgumentParser()
-    ap.add_argument("--port", help="serial port, e.g. COM4 (default: auto 303A:)")
+    ap.add_argument("--port", help="only try this port (must match the USB binding if configured)")
     args = ap.parse_args()
 
     # 单例: 已有 daemon 在 8787 监听则直接退出, 不开串口、不抢 COM 口。
@@ -970,13 +963,11 @@ def main():
               f"{HOST}:{PORT}; exiting.", file=sys.stderr)
         sys.exit(0)
 
-    port = find_port(args.port)
-    if not port and not args.port:
-        # 启动时设备不在也照常起: daemon 会后台轮询, 设备插上自动连。
-        print("[daemon] no Espressif (303A:) device yet; starting anyway "
-              "and polling for it.", file=sys.stderr)
+    if not args.port and not BINDING.exists():
+        print(f"[daemon] set the USB serial number in {BINDING} to enable "
+              "auto-connect.", file=sys.stderr)
 
-    d = Daemon(args.port)        # explicit_port=None 时由 _open_serial 自动探测
+    d = Daemon(args.port)
     try:
         d.serve()
     except KeyboardInterrupt:

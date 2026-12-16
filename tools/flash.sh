@@ -8,8 +8,8 @@
 #   持续精准杀掉 clawdpet_daemon 进程, 保证串口空闲。
 #
 # 用法:
-#   tools/flash.sh            # 自动探测 303A: 设备端口, 构建并烧录
-#   tools/flash.sh COM4       # 指定端口
+#   tools/flash.sh            # 按 ~/.clawdpet_serial 匹配设备端口, 构建并烧录
+#   tools/flash.sh COM3       # 指定端口，已绑定时须匹配序列号
 # ============================================================================
 set -u
 
@@ -20,16 +20,7 @@ ENV_NAME="stick_s3"
 cd "$PROJ_DIR"
 
 # --- 探测端口 ---
-PORT="${1:-}"
-if [ -z "$PORT" ]; then
-  PORT="$("$PIO" device list --json-output 2>/dev/null \
-    | "$HOME/.platformio/penv/Scripts/python" -c \
-      'import sys,json;[print(d["port"]) or sys.exit(0) for d in json.load(sys.stdin) if "303A" in (d.get("hwid") or "").upper()]')"
-fi
-if [ -z "$PORT" ]; then
-  echo "[flash] ERROR: 未找到 303A: 设备, 请手动指定: tools/flash.sh COMx" >&2
-  exit 1
-fi
+PORT="$("$HOME/.platformio/penv/Scripts/python" tools/clawdpet_port.py "${1:-}")" || exit 1
 echo "[flash] 目标端口: $PORT"
 
 # --- 精准杀 clawdpet_daemon (不影响其他 python 进程) ---

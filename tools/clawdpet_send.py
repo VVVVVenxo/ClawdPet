@@ -48,15 +48,9 @@ def rename(name, sid):
 
 def direct(state):
     import serial
-    from serial.tools import list_ports
-    port = None
-    for p in list_ports.comports():
-        if p.vid == 0x303A:
-            port = p.device
-            break
-    if not port:
-        print("ERROR: no 303A: device", file=sys.stderr)
-        sys.exit(1)
+    from clawdpet_port import require_port
+
+    port = require_port()
     with serial.Serial(port, 115200, timeout=0.3) as ser:
         time.sleep(0.3)
         ser.write((state + "\n").encode())

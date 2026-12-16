@@ -65,9 +65,19 @@ Pi Agent    ──ext───┘    aggregates state + tokens         renders p
 ### 1. Flash the firmware
 
 ```bash
-# Automatic port detection + daemon flash-lock guard
+# List USB devices and identify the StickS3 by its SER value.
+python -m serial.tools.list_ports -v
+# Replace the example with the StickS3 serial number, keeping the separators.
+printf '%s\n' 'AA:BB:CC:DD:EE:FF' > ~/.clawdpet_serial
+
+# Flash the bound device with the daemon flash-lock guard.
 bash tools/flash.sh
 ```
+
+The daemon, direct send, serial tests and flash script use the same binding.
+Without it, automatic connections stay disabled. To replace the board, update
+`~/.clawdpet_serial` with its USB serial number. The daemon checks the file
+on each reconnect. An explicit port must also match any configured binding.
 
 ### 2. Connect your AI Coding Agents
 

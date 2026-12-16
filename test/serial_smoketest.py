@@ -1,7 +1,11 @@
 import sys, time
+from pathlib import Path
 import serial
 
-PORT = "COM4"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from clawdpet_port import require_port
+
+PORT = require_port()
 BAUD = 115200
 
 cmds = ["ping", "working", "done", "all_done", "error", "idle"]
